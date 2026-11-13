@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: aurea-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: turnos
+      POSTGRES_PASSWORD: turnos_dev_password
+      POSTGRES_DB: turnos
+    ports:
+      # 5433 para no chocar con un Postgres local en 5432
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U turnos -d turnos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      target: runner
+    container_name: aurea-app
+    profiles: ["prod"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://turnos:turnos_dev_password@db:5432/turnos?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-dev-secret-change-me-please-32-chars-min}
+      NEXT_PUBLIC_BUSINESS_NAME: Aurea Studio
+      BUSINESS_TIMEZONE: America/Argentina/Buenos_Aires
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    command: >
+      sh -c "prisma migrate deploy --schema=/app/prisma/schema.prisma && node server.js"
+
+volumes:
+  pgdata:
