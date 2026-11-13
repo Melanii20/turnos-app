@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  # Valores solo para CI. No se usan en producción.
+  AUTH_SECRET: "ci-auth-secret-no-usar-en-produccion-000000000000"
+  CRON_SECRET: "ci-cron-secret"
+
+jobs:
+  # ---------------------------------------------------------------- calidad
+  quality:
+    name: Lint, tipos y formato
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar cliente Prisma
+        run: npx prisma generate
+
+      - name: Formato
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+  # ------------------------------------------------------- unit + integración
+  test:
+    name: Tests (unit + integración)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: turnos
+          POSTGRES_PASSWORD: turnos_dev_password
+          POSTGRES_DB: turnos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U turnos -d turnos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://turnos:turnos_dev_password@localhost:5432/turnos_test?schema=public
+      BUSINESS_TIMEZONE: America/Argentina/Buenos_Aires
+      BOOKING_SLOT_MINUTES: "15"
+      BOOKING_MIN_LEAD_MINUTES: "120"
+      BOOKING_MAX_DAYS_AHEAD: "60"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Aplicar migraciones
+        run: npx prisma migrate deploy
+
+      - name: Tests
+        run: npm test
+
+  # ------------------------------------------------------------------- E2E
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: turnos
+          POSTGRES_PASSWORD: turnos_dev_password
+          POSTGRES_DB: turnos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U turnos -d turnos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://turnos:turnos_dev_password@localhost:5432/turnos_test?schema=public
+      BUSINESS_TIMEZONE: America/Argentina/Buenos_Aires
+      BOOKING_SLOT_MINUTES: "15"
+      BOOKING_MIN_LEAD_MINUTES: "120"
+      BOOKING_MAX_DAYS_AHEAD: "60"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build de producción
+        run: npm run build
+
+      - name: E2E
+        run: npm run test:e2e
+
+      - name: Subir reporte de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # ----------------------------------------------------------------- Docker
+  docker:
+    name: Imagen Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build (sin push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: aurea-turnos:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

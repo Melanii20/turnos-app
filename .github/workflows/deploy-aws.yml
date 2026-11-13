@@ -1,0 +1,187 @@
+name: Deploy AWS
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Tag de la imagen a desplegar (por defecto, el SHA del commit)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write # requerido para OIDC con AWS
+
+concurrency:
+  group: deploy-aws-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+  ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+  ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+  ECS_MIGRATE_TASK: ${{ vars.ECS_MIGRATE_TASK }}
+  ECS_TASK_DEFINITION: ${{ vars.ECS_TASK_DEFINITION || vars.ECS_SERVICE }}
+  APP_URL: ${{ vars.APP_URL }}
+  AWS_SUBNETS: ${{ vars.AWS_SUBNETS }}
+  AWS_SECURITY_GROUP: ${{ vars.AWS_SECURITY_GROUP }}
+
+jobs:
+  deploy:
+    name: Build, migrar y desplegar
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar credenciales AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: gha-deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verificar identidad
+        run: aws sts get-caller-identity
+
+      - name: Login en ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Definir tags de la imagen
+        id: meta
+        run: |
+          if [ -n "${{ inputs.image_tag }}" ]; then
+            TAG="${{ inputs.image_tag }}"
+          else
+            TAG="${GITHUB_SHA::12}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "image=${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build y push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}
+            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ------------------------------------------------------------------
+      # Migraciones: task one-off con la imagen recién publicada.
+      # Si falla, el workflow corta antes de tocar el servicio.
+      # ------------------------------------------------------------------
+      - name: Ejecutar migraciones
+        run: |
+          set -euo pipefail
+
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "$ECS_CLUSTER" \
+            --task-definition "$ECS_MIGRATE_TASK" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[$AWS_SUBNETS],securityGroups=[$AWS_SECURITY_GROUP],assignPublicIp=DISABLED}" \
+            --overrides "{\"containerOverrides\":[{\"name\":\"migrate\",\"image\":\"${{ steps.meta.outputs.image }}\"}]}" \
+            --query 'tasks[0].taskArn' \
+            --output text)
+
+          echo "Task de migración: $TASK_ARN"
+          aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN"
+
+          EXIT_CODE=$(aws ecs describe-tasks \
+            --cluster "$ECS_CLUSTER" \
+            --tasks "$TASK_ARN" \
+            --query 'tasks[0].containers[0].exitCode' \
+            --output text)
+
+          if [ "$EXIT_CODE" != "0" ]; then
+            REASON=$(aws ecs describe-tasks \
+              --cluster "$ECS_CLUSTER" \
+              --tasks "$TASK_ARN" \
+              --query 'tasks[0].stoppedReason' \
+              --output text)
+            echo "::error::La migración falló (exit $EXIT_CODE): $REASON"
+            exit 1
+          fi
+
+          echo "Migraciones aplicadas correctamente."
+
+      # ------------------------------------------------------------------
+      # Nueva revisión de la task definition apuntando a la imagen con SHA.
+      # Evita depender de :latest y permite rollback por revisión.
+      # ------------------------------------------------------------------
+      - name: Registrar task definition y actualizar servicio
+        run: |
+          set -euo pipefail
+
+          aws ecs describe-task-definition \
+            --task-definition "$ECS_TASK_DEFINITION" \
+            --query 'taskDefinition' \
+            --output json > task-def.json
+
+          jq --arg IMAGE "${{ steps.meta.outputs.image }}" \
+            '.containerDefinitions[0].image = $IMAGE
+             | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                   .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)' \
+            task-def.json > new-task-def.json
+
+          NEW_TD=$(aws ecs register-task-definition \
+            --cli-input-json file://new-task-def.json \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+
+          echo "Nueva task definition: $NEW_TD"
+
+          aws ecs update-service \
+            --cluster "$ECS_CLUSTER" \
+            --service "$ECS_SERVICE" \
+            --task-definition "$NEW_TD" \
+            --force-new-deployment
+
+          aws ecs wait services-stable \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE"
+
+          echo "Servicio estable con la imagen ${{ steps.meta.outputs.image }}"
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+
+          for i in $(seq 1 10); do
+            if curl -fsS "$APP_URL/api/health" -o health.json; then
+              cat health.json
+              STATUS=$(jq -r '.status // .data.status // "unknown"' health.json)
+              if [ "$STATUS" = "ok" ]; then
+                echo "Healthcheck OK"
+                exit 0
+              fi
+            fi
+            echo "Intento $i falló; reintentando en 10s..."
+            sleep 10
+          done
+
+          echo "::error::El healthcheck no respondió OK después del deploy."
+          exit 1
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Deploy AWS"
+            echo ""
+            echo "| Campo | Valor |"
+            echo "| --- | --- |"
+            echo "| Imagen | \`${{ steps.meta.outputs.image }}\` |"
+            echo "| Cluster | \`$ECS_CLUSTER\` |"
+            echo "| Servicio | \`$ECS_SERVICE\` |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| Estado | ${{ job.status }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
