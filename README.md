@@ -241,23 +241,23 @@ En la pantalla de login hay botones para autocompletar cada cuenta.
 
 ## Scripts
 
-| Comando               | Descripción                                   |
-| --------------------- | --------------------------------------------- |
-| `npm run dev`         | Servidor de desarrollo con Turbopack          |
-| `npm run build`       | Build de producción (standalone)              |
-| `npm start`           | Servidor de producción                        |
-| `npm run lint`        | ESLint                                        |
-| `npm run typecheck`   | TypeScript sin emitir                         |
-| `npm test`            | Tests unitarios + integración (Vitest)        |
-| `npm run test:watch`  | Vitest en modo watch                          |
-| `npm run test:e2e`    | E2E con Playwright (requiere `npm run build`) |
-| `npm run screenshots` | Genera `docs/screenshots/`                    |
-| `npm run db:deploy`   | Aplica migraciones en producción/CI           |
-| `npm run db:migrate`  | Crea migraciones en desarrollo                |
-| `npm run db:seed`     | Siembra datos de demostración (destructivo)   |
-| `npm run db:reset`    | Reinicia la base y vuelve a sembrar           |
-| `npm run format`      | Prettier (escribe cambios)                    |
-| `npm run format:check` | Verifica formato sin escribir                |
+| Comando                | Descripción                                   |
+| ---------------------- | --------------------------------------------- |
+| `npm run dev`          | Servidor de desarrollo con Turbopack          |
+| `npm run build`        | Build de producción (standalone)              |
+| `npm start`            | Servidor de producción                        |
+| `npm run lint`         | ESLint                                        |
+| `npm run typecheck`    | TypeScript sin emitir                         |
+| `npm test`             | Tests unitarios + integración (Vitest)        |
+| `npm run test:watch`   | Vitest en modo watch                          |
+| `npm run test:e2e`     | E2E con Playwright (requiere `npm run build`) |
+| `npm run screenshots`  | Genera `docs/screenshots/`                    |
+| `npm run db:deploy`    | Aplica migraciones en producción/CI           |
+| `npm run db:migrate`   | Crea migraciones en desarrollo                |
+| `npm run db:seed`      | Siembra datos de demostración (destructivo)   |
+| `npm run db:reset`     | Reinicia la base y vuelve a sembrar           |
+| `npm run format`       | Prettier (escribe cambios)                    |
+| `npm run format:check` | Verifica formato sin escribir                 |
 
 ### Tests de integración
 
