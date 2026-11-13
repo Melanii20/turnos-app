@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream-50: #fdfcf9;
+  --color-cream-100: #f7f4ec;
+  --color-cream-200: #efe9db;
+  --color-cream-300: #e2d8c3;
+
+  --color-ink-500: #4b5f58;
+  --color-ink-700: #1e332c;
+  --color-ink-800: #13241f;
+  --color-ink-900: #0a1714;
+
+  --color-brand-50: #edfdf8;
+  --color-brand-100: #d2f9ec;
+  --color-brand-200: #a8f0da;
+  --color-brand-400: #2dd4bf;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+  --color-brand-900: #134e4a;
+
+  --color-gold-300: #e6cfa5;
+  --color-gold-400: #d4b483;
+  --color-gold-500: #c39a5f;
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+
+  --radius-xl2: 1.25rem;
+  --shadow-soft: 0 1px 2px rgb(10 23 20 / 0.04), 0 12px 32px -12px rgb(10 23 20 / 0.18);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--color-cream-50);
+    color: var(--color-ink-900);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-ink-900);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@utility animate-fade-up {
+  animation: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-float-slow {
+  animation: float-slow 7s ease-in-out infinite;
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+/* Scrollbar discreto para las listas de horarios */
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-cream-300) transparent;
+}
