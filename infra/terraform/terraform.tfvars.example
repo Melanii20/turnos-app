@@ -1,0 +1,37 @@
+# Copiar a terraform.tfvars y completar. No commitear terraform.tfvars
+# (ya está en .gitignore).
+
+aws_region  = "us-east-1"
+environment = "prod"
+
+# Dominio y TLS: crear el certificado en ACM (us-east-1 si el ALB vive ahí)
+# y pegar el ARN. Con certificate_arn vacío el ALB queda solo HTTP.
+# certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/xxxx"
+
+# Base de datos
+db_instance_class       = "db.t4g.micro"
+db_allocated_storage    = 20
+db_backup_retention_days = 7
+db_multi_az             = false
+db_deletion_protection  = true
+
+# Aplicación
+app_cpu           = 512
+app_memory        = 1024
+app_desired_count = 1
+app_min_count     = 1
+app_max_count     = 4
+
+business_name           = "Aurea Studio"
+business_timezone       = "America/Argentina/Buenos_Aires"
+booking_slot_minutes    = 15
+booking_min_lead_minutes = 120
+booking_max_days_ahead  = 60
+email_from              = "turnos@aurea.studio"
+
+# Observabilidad
+log_retention_days = 14
+# alarm_email      = "ops@aurea.studio"
+
+# CI/CD: owner/repo de GitHub. Habilita el rol OIDC que asume el workflow.
+# github_repo = "tuusuario/aurea-turnos"
