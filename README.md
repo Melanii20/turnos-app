@@ -124,7 +124,8 @@ Lo que demuestra a nivel técnico:
 
 Todas las capturas se regeneran con `npm run screenshots` (ver [Scripts](#scripts)).
 El script reserva un turno de demostración y lo cancela al terminar, para no ensuciar
-la agenda.
+la agenda. La [galería completa](docs/SCREENSHOTS.md) muestra los 13 estados del
+producto, incluyendo el flujo de reserva paso a paso y el panel del equipo.
 
 ---
 
