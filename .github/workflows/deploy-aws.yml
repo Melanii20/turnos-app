@@ -32,6 +32,9 @@ env:
 
 jobs:
   deploy:
+    # Hasta configurar AWS_ROLE_ARN y el resto de variables en Settings → Secrets
+    # and variables → Actions, el deploy se omite en vez de fallar.
+    if: ${{ vars.AWS_ROLE_ARN != '' }}
     name: Build, migrar y desplegar
     runs-on: ubuntu-latest
     environment: production
