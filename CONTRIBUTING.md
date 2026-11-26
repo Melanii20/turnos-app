@@ -8,7 +8,7 @@ con criterio son bienvenidas.
 ## Setup
 
 ```bash
-git clone https://github.com/<TU_USUARIO>/turnos-app.git
+git clone https://github.com/Melanii20/turnos-app.git
 cd turnos-app
 cp .env.example .env
 docker compose up -d db

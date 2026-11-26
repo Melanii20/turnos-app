@@ -1,11 +1,12 @@
 # Aurea Studio · Turnos & Reservas
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![Tests](https://img.shields.io/badge/tests-52%20unit%20%2B%20integración-16a34a)](#testing)
 [![E2E](https://img.shields.io/badge/e2e-Playwright-2EAD33?logo=playwright&logoColor=white)](#testing)
+[![CI](https://github.com/Melanii20/turnos-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Melanii20/turnos-app/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-0f766e)](LICENSE)
 
 > Aplicación fullstack de **gestión de turnos y reservas** para un estudio de belleza.
@@ -193,7 +194,7 @@ Diagramas de secuencia, modelo de datos y trade-offs: [`docs/ARCHITECTURE.md`](d
 
 ```bash
 # 1. Clonar
-git clone https://github.com/<TU_USUARIO>/turnos-app.git
+git clone https://github.com/Melanii20/turnos-app.git
 cd turnos-app
 
 # 2. Variables de entorno
